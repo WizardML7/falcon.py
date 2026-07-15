@@ -340,6 +340,16 @@ class SecretKey:
         Sign a message. The message MUST be a byte string or byte array.
         Optionally, one can select the source of (pseudo-)randomness used
         (default: urandom).
+
+        SECURITY WARNING: The randombytes parameter MUST be a callable that
+        produces cryptographically secure random bytes. Passing a weak,
+        seeded, or deterministic source (e.g. a fixed-seed PRNG or a test
+        vector reader) makes both the salt and the ChaCha20 PRNG seed
+        predictable, rendering every produced signature fully reproducible
+        and compromising the unforgeability of the scheme (CWE-330).
+        Use the default (urandom) in all production code.
+        The non-default path exists solely for known-answer test (KAT)
+        validation against reference vectors.
         """
         int_header = 0x30 + logn[self.n]
         header = int_header.to_bytes(1, "little")
