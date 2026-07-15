@@ -345,7 +345,7 @@ class SecretKey:
         header = int_header.to_bytes(1, "little")
         print(header)
 
-        salt = randombytes(SALT_LEN)
+        salt = urandom(SALT_LEN)
         print(salt)
         hashed = self.hash_to_point(message, salt)
         print(hashed)
