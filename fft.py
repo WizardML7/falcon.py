@@ -146,6 +146,12 @@ def div_fft(f_fft, g_fft):
     """Division of two polynomials (FFT representation)."""
     assert len(f_fft) == len(g_fft)
     deg = len(f_fft)
+    for i in range(deg):
+        if abs(g_fft[i]) <= 0.0:
+            raise ValueError(
+                "div_fft: zero divisor encountered at index {} "
+                "(g_fft[{}] = {})".format(i, i, g_fft[i])
+            )
     return [f_fft[i] / g_fft[i] for i in range(deg)]
 
 
