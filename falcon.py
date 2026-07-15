@@ -352,7 +352,8 @@ class SecretKey:
 
         # We repeat the signing procedure until we find a signature that is
         # short enough (both the Euclidean norm and the bytelength)
-        while (1):
+        max_attempts = 100
+        for _ in range(max_attempts):
             if (randombytes == urandom):
                 s = self.sample_preimage(hashed)
             else:
@@ -367,6 +368,9 @@ class SecretKey:
                 # Check that the encoding is valid (sometimes it fails)
                 if (enc_s is not False):
                     return header + salt + enc_s
+        raise RuntimeError("Falcon signing failed: exceeded maximum attempts ({max_attempts}). "
+                           "Check that the secret key and randomness source are valid.".format(
+                               max_attempts=max_attempts))
 
     def verify(self, message, signature):
         """
