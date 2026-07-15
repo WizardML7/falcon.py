@@ -230,7 +230,8 @@ class SecretKey:
             self.f, self.g, self.F, self.G = ntru_gen(n)
         else:
             [f, g, F, G] = polys
-            assert all((len(poly) == n) for poly in [f, g, F, G])
+            if not all((len(poly) == n) for poly in [f, g, F, G]):
+                raise ValueError("All polynomials must have length n = {}".format(n))
             self.f = f[:]
             self.g = g[:]
             self.F = F[:]
