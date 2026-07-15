@@ -6,6 +6,39 @@ from math import floor
 from os import urandom
 
 
+def _checked_randombytes(randombytes, k):
+    """
+    Call randombytes(k) and validate that exactly k bytes are returned.
+
+    This guards against random sources that silently return fewer bytes
+    than requested (e.g. an exhausted buffer or a truncating PRNG), which
+    would bias the Gaussian sampler and compromise signature security.
+
+    Raises:
+        TypeError:  if randombytes is not callable.
+        ValueError: if the returned object is not bytes-like or has the
+                    wrong length.
+    """
+    if not callable(randombytes):
+        raise TypeError(
+            "randombytes must be a callable that accepts an integer and "
+            "returns that many random bytes; got {!r}".format(type(randombytes))
+        )
+    result = randombytes(k)
+    if not isinstance(result, (bytes, bytearray)):
+        raise ValueError(
+            "randombytes({}) must return a bytes-like object, "
+            "got {!r}".format(k, type(result))
+        )
+    if len(result) != k:
+        raise ValueError(
+            "randombytes({}) returned {} byte(s); "
+            "exactly {} byte(s) are required for correct Gaussian "
+            "sampling.".format(k, len(result), k)
+        )
+    return result
+
+
 # Upper bound on all the values of sigma
 MAX_SIGMA = 1.8205
 INV_2SIGMA2 = 1 / (2 * (MAX_SIGMA ** 2))
@@ -67,8 +100,12 @@ def basesampler(randombytes=urandom):
     Sample z0 in {0, 1, ..., 18} with a distribution
     very close to the half-Gaussian D_{Z+, 0, MAX_SIGMA}.
     Takes as (optional) input the randomness source (default: urandom).
+
+    Security note: randombytes MUST be a cryptographically secure source.
+    Passing a weak or predictable source compromises the Gaussian distribution
+    and therefore the security of any signature produced with it.
     """
-    u = int.from_bytes(randombytes(RCDT_PREC >> 3), "little")
+    u = int.from_bytes(_checked_randombytes(randombytes, RCDT_PREC >> 3), "little")
 
     z0 = 0
     for elt in RCDT:
@@ -104,13 +141,15 @@ def berexp(x, ccs, randombytes=urandom):
     Return a single bit, equal to 1 with probability ~ ccs * exp(-x).
     Both inputs x and ccs MUST be positive.
     Also takes as (optional) input the randomness source (default: urandom).
+
+    Security note: randombytes MUST be a cryptographically secure source.
     """
     s = int(x * ILN2)
     r = x - s * LN2
     s = min(s, 63)
     z = (approxexp(r, ccs) - 1) >> s
     for i in range(56, -8, -8):
-        p = int.from_bytes(randombytes(1), "little")
+        p = int.from_bytes(_checked_randombytes(randombytes, 1), "little")
         w = p - ((z >> i) & 0xFF)
         if w:
             break
@@ -128,7 +167,9 @@ def samplerz(mu, sigma, sigmin, randombytes=urandom):
     - the standard deviation sigma
     - a scaling factor sigmin
     - optional: the randomness source randombytes (default: urandom)
-      randombytes(k) should output k pseudorandom bytes
+      randombytes(k) MUST return exactly k cryptographically secure random
+      bytes. Passing a weak, predictable, or incorrectly-sized source will
+      bias the Gaussian output and compromise signature security (CWE-330).
     The inputs MUST verify 1 < sigmin < sigma < MAX_SIGMA.
 
     Output:
@@ -143,7 +184,7 @@ def samplerz(mu, sigma, sigmin, randombytes=urandom):
         # Sampler z0 from a Half-Gaussian
         z0 = basesampler(randombytes=randombytes)
         # Convert z0 into a pseudo-Gaussian sample z
-        b = int.from_bytes(randombytes(1), "little")
+        b = int.from_bytes(_checked_randombytes(randombytes, 1), "little")
         b &= 1
         z = b + (2 * b - 1) * z0
         # Rejection sampling to obtain a true Gaussian sample
